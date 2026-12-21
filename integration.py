@@ -55,3 +55,46 @@ def check_coverage(exercise, index):
         print("No data")
 
     return result
+
+### Adicionar padrões de nível de força a um exercício
+def enrich_exercise(exercise, index, standards_cache, standards_func):
+    
+    result = check_coverage(exercise, index)
+
+    result["standards_male"] = []
+    result["standards_female"] = []
+
+    if not result["coverage"]:
+        return result
+
+    slug = result["strengthlevel_slug"]
+
+    if slug not in standards_cache:
+        standards_cache[slug] = standards_func(slug)
+
+    data = standards_cache[slug]
+
+    result["standards_male"] = data["standards_male"]
+    result["standards_female"] = data["standards_female"]
+
+    return result
+
+### Determinar o nível de força com base no peso corporal e na carga   
+def get_strength_level(standards, bodyweight_lb, load_lb):
+    
+    if not standards:
+        print("No data")
+        return None
+
+    closest_row = min(
+        standards,
+        key=lambda row: abs(row["bodyweight_lb"] - bodyweight_lb)
+    )
+
+    levels = ["Elite", "Advanced", "Intermediate", "Novice", "Beginner"]
+
+    for level in levels:
+        if load_lb >= closest_row[level]:
+            return level
+
+    return "Below Beginner"
