@@ -28,6 +28,31 @@ def exercises(response):
         exercise = n.text
         print(f"{counter}: {exercise}")
         counter += 1
+
+def exercise_index():
+    """ Faz scarping da página principal de strength standards e devolve  uma lista de dicionários.
+    O slug é gerado através do nome"""
+    response = requests.get("https://strengthlevel.com/strength-standards", headers = HEADERS, timeout = 20)
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, 'lxml')
+
+    result = []
+    equipment = None
+    for tag in soup.find_all(["h3", "li"]):
+        if tag.name == "h3":
+            equipment = tag.text.strip()
+        elif equipment in ["Barbell", "Bodyweight", "Dumbbell", "Machine", "Cable"]:
+            name = tag.text.strip()
+            result.append({
+                "slug": re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-"),
+                "name": name, 
+                "equipment" : equipment,
+            })
+    return result
+
+index = exercise_index()
+print(len(index)) #suposto dar 64
+print(index[0])
         
 def standards(slug):
     result = {}
