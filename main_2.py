@@ -1,40 +1,27 @@
 from bs4 import BeautifulSoup
 import requests
 import re
+import time
 
-slug = None
-HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    ),
-    "Accept-Language": "en-US,en;q=0.9",
-}
+HEADERS = {"User-Agent": "ALPCD-TP2/1.0 (trabalho academico, Universidade do Minho)"}
+LEVELS = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"]
 
-def consume(slug):
-    url = f"https://strengthlevel.com/strength-standards/{slug}"
+def slugify(name):
+    """'Bench Press' -> 'bench-press'."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+def consume(path=""):
+    """Pede uma página do site e devolve o BeautifulSoup."""
+    time.sleep(1)
+    url = f"https://strengthlevel.com/strength-standards/{path}".rstrip("/")
     response = requests.get(url, headers=HEADERS, timeout=20)
     response.raise_for_status()
-    return response
-
-# Pegar esses nomes, fazer slugs (re para fazer Bench Press para bench-press e assim em diante.
-#   Adicionar o nome do equipamento do exercicio a cruzar com os dados que temos) (alinea A)
-def exercises(response):
-    counter = 1
-    soup = BeautifulSoup(response.text, "lxml")
-    names = soup.find_all("span", class_="title is-size-6 is-size-7-mobile mb-1")
-    for n in names:
-        exercise = n.text
-        print(f"{counter}: {exercise}")
-        counter += 1
+    return BeautifulSoup(response.text, "lxml")
 
 def exercise_index():
-    """ Faz scarping da página principal de strength standards e devolve  uma lista de dicionários.
+    """ Faz scraping da página principal de strength standards e devolve  uma lista de dicionários.
     O slug é gerado através do nome"""
-    response = requests.get("https://strengthlevel.com/strength-standards", headers = HEADERS, timeout = 20)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, 'lxml')
+    soup = consume()
 
     result = []
     equipment = None
@@ -50,37 +37,59 @@ def exercise_index():
             })
     return result
 
-index = exercise_index()
-print(len(index)) #suposto dar 64
-print(index[0])
-        
+def read_table(table):
+    """Converte as linhas de uma tabela em dicionários ('< 1' passa a 0)."""
+    keys = ["bodyweight_lb"] + LEVELS
+    rows = []
+    for tr in table.find_all("tr"):
+        cells = tr.find_all("td")
+        if not cells:
+            continue
+        row = {}
+        for key, cell in zip(keys, cells):
+            text = cell.text.strip()
+            if "<" in text:
+                row[key] = 0.0
+            else:
+                row[key] = float(text.replace(",", ""))
+        rows.append(row)
+    return rows
+
 def standards(slug):
-    result = {}
-    std_male = []
-    std_female = []
-    classes = ["bodyweight_lb", "Beginner", "Novice", "Intermediate", "Advanced", "Elite"]
-    ex = consume(f"{slug}/lb")
-    soup = BeautifulSoup(ex.text, "lxml")
+    """Standards, records e exercícios relacionados de um exercício."""
+    soup = consume(f"{slug}/lb")
+    name = soup.find("h1").text.strip()
+    name = name.split(" Standards")[0].replace(" Strength", "")
 
-    result["slug"] = slug
-    name = soup.find("h1").text
-    result["name"] = re.sub(r"\s*(Strength\s+)?Standards.*$", "", name)
-
+    male = []
+    female = []
     tables = soup.select("[id*='by-weight-and-age-panel-1'] table")
-    for table, target in zip(tables, [std_male, std_female]):
-        for t in table.find_all("tr"):
-            td = t.find_all("td")
-            if not td:
-                continue
-            values = [int(std.text) for std in td]
-            target.append(dict(zip(classes, values)))
+    if len(tables) >= 2:
+        male = read_table(tables[0])
+        female = read_table(tables[1])
 
-    result["standards_male"] = std_male
-    result["standards_female"] = std_female
-    return result
+    related = []
+    for a in soup.find_all("a", href=True):
+        if "/strength-standards/" in a["href"]:
+            other = a["href"].split("/strength-standards/")[1]
+            # ignora links como "male/lb" e repetidos
+            if other and "/" not in other and other != slug and other not in related:
+                related.append(other)
 
-print(standards("bench-press"))
+    return {
+        "slug": slug,
+        "name": name,
+        "standards_male": male,
+        "standards_female": female,
+        "records": {},  # não encontrei recordes na página
+        "related": related,
+    }
 
-# falta na minha parte related - lista de slugs de exercícios relacionados.
 
-# Falta a alinea C
+def level(table, bodyweight, lift):
+    """Nível atingido, na linha de peso corporal mais próxima."""
+    if not table:
+        return "sem dados"
+    row = min(table, key=lambda r: abs(r["bodyweight_lb"] - bodyweight))
+    reached = [n for n in LEVELS if lift >= row[n]]
+    return reached[-1] if reached else "Abaixo de Beginner"
