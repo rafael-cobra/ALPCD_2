@@ -127,3 +127,27 @@ assert get_strength_level(standards, 180, 275) == "Elite"
 assert get_strength_level(standards, 180, 50) == "Below Beginner"
 
 print("Strength level tests passed")
+
+
+from integration import get_target_load
+
+target_load = get_target_load(
+    result["standards_male"],
+    bodyweight_lb=180,
+    target_level="Advanced"
+)
+
+print("Target load:", target_load)
+
+assert target_load == 225
+
+assert get_target_load(
+    result["standards_male"], 180, "Elite"
+) == 275
+
+assert get_target_load(
+    result["standards_female"], 180, "Beginner"
+) is None
+
+print("Target load tests passed")
+

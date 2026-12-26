@@ -79,7 +79,7 @@ def enrich_exercise(exercise, index, standards_cache, standards_func):
 
     return result
 
-### Determinar o nível de força com base no peso corporal e na carga   
+### Determinar o nível do atleta com base no peso corporal e na carga levantada   
 def get_strength_level(standards, bodyweight_lb, load_lb):
     
     if not standards:
@@ -98,3 +98,24 @@ def get_strength_level(standards, bodyweight_lb, load_lb):
             return level
 
     return "Below Beginner"
+
+
+###v Plus - Função para obter a carga de referência para um nível de força selecionado
+def get_target_load(standards, bodyweight_lb, target_level):
+
+    levels = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"]
+
+    if target_level not in levels:
+        raise ValueError("Invalid strength level")
+
+    if not standards:
+        print("No data")
+        return None
+
+    closest_row = min(
+        standards,
+        key=lambda row: abs(row["bodyweight_lb"] - bodyweight_lb)
+    )
+
+    return closest_row.get(target_level)
+
