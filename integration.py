@@ -1,6 +1,24 @@
 import re
 import unicodedata
 
+EXERCISE_ALIASES = {
+    "benchpress dumbbells": (
+        "dumbbell bench press", "dumbbell"
+    ),
+    "incline bench press dumbbell": (
+        "incline dumbbell bench press", "dumbbell"
+    ),
+    "bench press narrow grip": (
+        "close grip bench press", "barbell"
+    ),
+    "decline bench press barbell": (
+        "decline bench press", "barbell"
+    ),
+    "decline bench press dumbbell": (
+        "decline dumbbell bench press", "dumbbell"
+    ),
+}
+
 ### Uniformizar os nomes para comparação
 def normalize_name(name):
     name = unicodedata.normalize("NFKD", name)
@@ -22,6 +40,24 @@ def find_exercise(exercise, index):
         normalize_name(item)
         for item in equipment
     }
+
+    # Verificação especial para o exercício "butterfly" com ID 135 e sem equipamento na WGER
+    if (
+        exercise.get("id") == 135
+        and name == "butterfly"
+        and not equipment
+    ):
+        name = "machine chest fly"
+        equipment = {"machine"}
+
+    # Corrigir nomes de exercícios específicos para correspondência
+    if name in EXERCISE_ALIASES:
+        canonical_name, required_equipment = EXERCISE_ALIASES[name]
+
+        if required_equipment not in equipment:
+            return None
+
+        name = canonical_name
 
     matches = []
 
@@ -100,7 +136,7 @@ def get_strength_level(standards, bodyweight_lb, load_lb):
     return "Below Beginner"
 
 
-###v Plus - Função para obter a carga de referência para um nível de força selecionado
+### Plus - Função para obter a carga de referência para um nível de força selecionado
 def get_target_load(standards, bodyweight_lb, target_level):
 
     levels = ["Beginner", "Novice", "Intermediate", "Advanced", "Elite"]

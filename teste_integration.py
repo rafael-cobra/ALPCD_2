@@ -151,3 +151,91 @@ assert get_target_load(
 
 print("Target load tests passed")
 
+# Chest Press correspondence confirmed from the exercise description and image
+chest_press_index = [
+    {
+        "slug": "chest-press",
+        "name": "Chest Press",
+        "equipment": "Machine"
+    }
+]
+
+chest_press = {
+    "name": "Chest Press",
+    "equipment": []
+}
+
+result = check_coverage(chest_press, chest_press_index)
+
+assert result["coverage"] is True
+assert result["strengthlevel_slug"] == "chest-press"
+
+print("Chest Press matching test passed")
+
+incline_exercise = {
+    "name": "Incline Bench Press - Dumbbell",
+    "equipment": ["Dumbbell", "Incline bench"]
+}
+
+incline_index = [
+    {
+        "name": "Incline Dumbbell Bench Press",
+        "slug": "incline-dumbbell-bench-press",
+        "equipment": "Dumbbell"
+    }
+]
+
+result = check_coverage(incline_exercise, incline_index)
+
+assert result["coverage"] is True
+assert result["strengthlevel_slug"] == "incline-dumbbell-bench-press"
+
+print("Incline Dumbbell Bench Press test passed")
+
+
+for name, slug in [
+    ("Bench Press Narrow Grip", "close-grip-bench-press"),
+    ("Decline Bench Press Barbell", "decline-bench-press"),
+]:
+    exercise = {
+        "name": name,
+        "equipment": ["Barbell", "Bench"]
+    }
+
+    test_index = [
+        {
+            "name": slug.replace("-", " "),
+            "slug": slug,
+            "equipment": "Barbell"
+        }
+    ]
+
+    result = check_coverage(exercise, test_index)
+
+    assert result["coverage"] is True
+    assert result["strengthlevel_slug"] == slug
+
+print("Additional matching tests passed")
+
+
+butterfly = {
+    "id": 135,
+    "name": "Butterfly",
+    "equipment": []
+}
+
+butterfly_index = [
+    {
+        "name": "Machine Chest Fly",
+        "slug": "machine-chest-fly",
+        "equipment": "Machine"
+    }
+]
+
+result = check_coverage(butterfly, butterfly_index)
+
+assert result["coverage"] is True
+assert result["strengthlevel_slug"] == "machine-chest-fly"
+
+print("Butterfly matching test passed")
+
