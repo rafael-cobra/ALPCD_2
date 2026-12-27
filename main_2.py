@@ -37,6 +37,40 @@ def exercise_index():
             })
     return result
 
+def all_exercises():
+    """Descobre exercícios seguindo os links entre páginas."""
+    known = {e["slug"]: e for e in exercise_index()}
+    queue = list(known)
+
+    # a lista cresce enquanto é percorrida
+    for i, slug in enumerate(queue, start=1):
+        print(f"{i}/{len(queue)} {slug}")
+        try:
+            soup = consume(slug)
+        except requests.RequestException as error:
+            print("  falhou:", error)
+            continue
+
+        if slug not in known:
+            h1 = soup.find("h1").text.strip()
+            name = h1.split(" Standards")[0].replace(" Strength", "")
+            known[slug] = {"slug": slug, "name": name, "equipment": None}
+
+        for a in soup.find_all("a", href=True):
+            if "/strength-standards/" not in a["href"]:
+                continue
+            other = a["href"].split("/strength-standards/")[1]
+            other = re.split(r"[?#]", other)[0].rstrip("/")
+            # ignora "male/lb" e páginas de comparação "x-vs-y"
+            if other and "/" not in other and "-vs-" not in other and other not in queue:
+                queue.append(other)
+
+    return list(known.values())
+
+
+exercises = all_exercises()
+print("Total:", len(exercises))
+
 def read_table(table):
     """Converte as linhas de uma tabela em dicionários ('< 1' passa a 0)."""
     keys = ["bodyweight_lb"] + LEVELS
