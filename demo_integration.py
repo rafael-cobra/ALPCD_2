@@ -1,5 +1,5 @@
 import main
-from main_2 import exercise_index, all_exercises, standards
+from main_2 import exercise_index, full_index, scrape_exercise
 from integration import (
     enrich_exercise,
     get_strength_level,
@@ -14,7 +14,7 @@ def main_demo():
 
     '''Descobrir todos os exercícios disponíveis para além da página principal
      de StrengthLevel e criar um índice para referência'''
-    index = all_exercises()
+    index = full_index(exercise_index())
 
     # Criação de cache para armazenar padrões de nível de força já obtidos
     cache = {}
@@ -37,7 +37,7 @@ def main_demo():
                 exercise,
                 index,
                 cache,
-                standards
+                scrape_exercise
             )
 
             if result["name"] == "Chest Press":
