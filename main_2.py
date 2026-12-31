@@ -68,8 +68,9 @@ def all_exercises():
     return list(known.values())
 
 
-exercises = all_exercises()
-print("Total:", len(exercises))
+if __name__ == "__main__":
+    exercises = all_exercises()
+    print("Total:", len(exercises))
 
 def read_table(table):
     """Converte as linhas de uma tabela em dicionários ('< 1' passa a 0)."""

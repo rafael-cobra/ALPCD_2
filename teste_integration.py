@@ -239,3 +239,25 @@ assert result["strengthlevel_slug"] == "machine-chest-fly"
 
 print("Butterfly matching test passed")
 
+
+# Test a verified alias with missing StrengthLevel equipment
+exercise = {
+    "name": "Decline Bench Press Dumbbell",
+    "equipment": ["Bench", "Dumbbell"]
+}
+
+expanded_index = [
+    {
+        "name": "Decline Dumbbell Bench Press",
+        "slug": "decline-dumbbell-bench-press",
+        "equipment": None
+    }
+]
+
+result = check_coverage(exercise, expanded_index)
+
+assert result["coverage"] is True
+assert result["strengthlevel_slug"] == "decline-dumbbell-bench-press"
+
+print("Missing equipment test passed")
+

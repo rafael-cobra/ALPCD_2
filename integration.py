@@ -65,9 +65,13 @@ def find_exercise(exercise, index):
         if normalize_name(item["name"]) != name:
             continue
 
-        item_equipment = normalize_name(item["equipment"])
+        item_equipment = item.get("equipment")
 
-        if equipment and item_equipment not in equipment:
+        if item_equipment:
+            if equipment and normalize_name(item_equipment) not in equipment:
+                continue
+
+        elif normalize_name(exercise["name"]) not in EXERCISE_ALIASES:
             continue
 
         matches.append(item)

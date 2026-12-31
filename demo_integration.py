@@ -1,5 +1,5 @@
 import main
-from main_2 import exercise_index, standards
+from main_2 import exercise_index, all_exercises, standards
 from integration import (
     enrich_exercise,
     get_strength_level,
@@ -12,39 +12,11 @@ def main_demo():
     # Criação de treino personalizado para o grupo "Chest" com 5 exercícios
     workout = main.personal_workout(["Chest"], "any", 10)
 
-    # Obter o índice de exercícios
-    index = exercise_index()
+    '''Descobrir todos os exercícios disponíveis para além da página principal
+     de StrengthLevel e criar um índice para referência'''
+    index = all_exercises()
 
-    # Adicionar um exercício verificado que está a faltar no índice 
-    if not any(
-        item["slug"] == "decline-dumbbell-bench-press"
-        for item in index
-    ):
-        index.append({
-            "name": "Decline Dumbbell Bench Press",
-            "slug": "decline-dumbbell-bench-press",
-            "equipment": "Dumbbell"
-        })
-
-    found = any(
-        item["slug"] == "decline-dumbbell-bench-press"
-        for item in index
-    )
-
-    print("Found in index:", found)
-
-    print("\nBurpees and Bear exercises in StrengthLevel index:")
-
-
-    for item in index:
-        if "burpee" in item["slug"] or "bear" in item["slug"]:
-            print(item["name"], "|", item["equipment"], "|", item["slug"])
-
-    for item in index:
-        if item["slug"] == "decline-dumbbell-bench-press":
-            print("Found in index:", item)
-
-    # Criação de cache para armazenar os padrões de força e evitar redundância
+    # Criação de cache para armazenar padrões de nível de força já obtidos
     cache = {}
 
     # Definir peso corporal e carga levantada para avaliação do nível de força  
