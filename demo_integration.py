@@ -1,4 +1,5 @@
 import main
+from measurement_tables import measurement_level
 from main_2 import exercise_index, full_index, scrape_exercise
 from integration import (
     enrich_exercise,
@@ -62,6 +63,21 @@ def main_demo():
 
             if result["name"] == "Benchpress Dumbbells":
                 print("Description:", result.get("description", "No data"))
+
+            if result["coverage"] and result.get("measurements"):
+                measures = result["measurements"]
+                if len(measures) != 1:
+                    print("Choose a measurement:", ", ".join(measures))
+                    continue
+                unit = next(iter(measures))
+                rows = measures[unit].get("male", [])
+                values = {"lb": load_lb, "repetitions": 12, "s": 60}
+                if unit not in values:
+                    print("Unsupported measurement")
+                    continue
+                level = measurement_level(rows, bodyweight_lb, values[unit])
+                print(f"Measurement: {unit}; strength level: {level or 'Indeterminate'}")
+                continue
 
             if result["coverage"]:
 

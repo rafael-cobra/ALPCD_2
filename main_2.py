@@ -102,26 +102,57 @@ def related_exercises(slug):
             return [s for s in slugs if s != slug]
     return []
 
+# Identificar a medida na página do exercício
+def detect_measurement(soup):
+    text = soup.get_text(" ", strip=True).lower()
+
+    if "compare your rep count by bodyweight" in text:
+        return "repetitions"
+
+    if "compare your one-rep max lift by bodyweight" in text:
+        heading = soup.find("h1")
+
+        if heading:
+            title = heading.get_text(" ", strip=True).lower()
+
+            if "(lb)" in title:
+                return "lb"
+
+            if "(kg)" in title:
+                return "kg"
+
+    return None
+
 def scrape_exercise(slug):
-    """Alínea b): standards, recordes e exercícios relacionados."""
+    """Extract each available measure and population from the exercise page."""
+    from measurement_tables import extract_measurements, legacy_rows
+
     soup = consume(f"{slug}/lb")
-    name = soup.find("h1").text.strip()
+    heading = soup.find("h1")
+    name = heading.get_text(" ", strip=True) if heading else slug
     name = name.split(" Standards")[0].replace(" Strength", "")
-
-    male, female = [], []
-    tables = soup.select("[id*='by-weight-and-age-panel-1'] table")
-    if len(tables) >= 2:
-        male = read_table(tables[0])
-        female = read_table(tables[1])
-
+    error = None
+    try:
+        measurements = extract_measurements(soup)
+    except ValueError as exc:
+        measurements = {}
+        error = str(exc)
+    single_unit = next(iter(measurements)) if len(measurements) == 1 else None
+    single = measurements.get(single_unit, {})
+    text = soup.get_text(" ", strip=True).lower()
     return {
         "slug": slug,
         "name": name,
-        "standards_male": male,
-        "standards_female": female,
-        "records": {},  # TODO: extrair os recordes
+        "measurements": measurements,
+        "measurement_error": error,
+        "measurement_unit": single_unit,
+        "allows_assistance": "if the standard is negative, you have assistance weight" in text,
+        "standards_male": legacy_rows(single.get("male", [])),
+        "standards_female": legacy_rows(single.get("female", [])),
+        "records": {},  # Record extraction remains to be clarified.
         "related": related_exercises(slug),
     }
+
 
 def level(table, bodyweight, lift):
     """Nível atingido, na linha de peso corporal mais próxima."""

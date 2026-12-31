@@ -1,4 +1,4 @@
-from integration import check_coverage
+from integration import check_coverage, find_exercise
 
 
 index = [
@@ -261,3 +261,149 @@ assert result["strengthlevel_slug"] == "decline-dumbbell-bench-press"
 
 print("Missing equipment test passed")
 
+def test_related_exercises():
+    exercise = {
+        "id": 1,
+        "name": "Bench Press",
+        "equipment": ["Barbell"]
+    }
+
+    index = [{
+        "name": "Bench Press",
+        "slug": "bench-press",
+        "equipment": "Barbell"
+    }]
+
+    def mock_related_data(slug):
+        return {
+            "standards_male": [],
+            "standards_female": [],
+            "related": ["incline-bench-press"],
+        }
+
+    result = enrich_exercise(
+        exercise,
+        index,
+        {},
+        mock_related_data
+    )
+
+    assert result["related"] == ["incline-bench-press"]
+    assert result["related_source"] == "manual_group"
+
+    print("Related exercises test passed")
+
+test_related_exercises()
+
+def test_burpees_matching():
+    exercise = {
+        "id": 10,
+        "name": "Burpees",
+        "equipment": []
+    }
+
+    index = [{
+        "name": "Burpees",
+        "slug": "burpees",
+        "equipment": None
+    }]
+
+    def mock_burpees(slug):
+        return {
+            "measurement_unit": "repetitions",
+            "standards_male": [],
+            "standards_female": []
+        }
+
+    result = enrich_exercise(
+        exercise, index, {}, mock_burpees
+    )
+
+    assert result["coverage"] is True
+    assert result["strengthlevel_slug"] == "burpees"
+    assert result["measurement_unit"] == "repetitions"
+
+    print("Burpees matching test passed")
+
+
+test_burpees_matching()
+
+
+def test_global_name_matching():
+    exercise = {
+        "name": "Bench Press Dumbbells",
+        "equipment": ["Dumbbell", "Bench"]
+    }
+
+    index = [{
+        "name": "Dumbbell Bench Press",
+        "slug": "dumbbell-bench-press",
+        "equipment": "Dumbbell"
+    }]
+
+    match = find_exercise(exercise, index)
+
+    assert match is not None
+    assert match["slug"] == "dumbbell-bench-press"
+
+    incline_exercise = {
+        "name": "Incline Bench Press Dumbbells",
+        "equipment": ["Dumbbell", "Bench"]
+    }
+
+    assert find_exercise(incline_exercise, index) is None
+    print("Global name matching tests passed")
+
+
+test_global_name_matching()
+
+
+def test_global_matching_safety():
+    exercise = {
+        "name": "Bench Press Dumbbells",
+        "equipment": ["Dumbbell", "Bench"]
+    }
+
+    # Wrong equipment
+    wrong_equipment_index = [{
+        "name": "Dumbbell Bench Press",
+        "slug": "dumbbell-bench-press",
+        "equipment": "Barbell"
+    }]
+
+    assert find_exercise(
+        exercise, wrong_equipment_index
+    ) is None
+
+    # Ambiguous candidates
+    ambiguous_index = [
+        {
+            "name": "Dumbbell Bench Press",
+            "slug": "dumbbell-bench-press",
+            "equipment": "Dumbbell"
+        },
+        {
+            "name": "Bench Dumbbell Press",
+            "slug": "bench-dumbbell-press",
+            "equipment": "Dumbbell"
+        }
+    ]
+
+    assert find_exercise(
+        exercise, ambiguous_index
+    ) is None
+
+    # Missing equipment information
+    unknown_equipment = {
+        "name": "Bench Press Dumbbells",
+        "equipment": []
+    }
+
+    assert find_exercise(
+        unknown_equipment, [ambiguous_index[0]]
+    ) is None
+
+    print("Global matching safety tests passed")
+
+
+test_global_matching_safety()
