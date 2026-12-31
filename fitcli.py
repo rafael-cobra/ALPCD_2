@@ -1,6 +1,8 @@
 import typer
 import json
 import main
+from main_2 import exercise_index, full_index, scrape_exercise
+from integration import enrich_exercise, get_strength_level, get_target_load
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -93,6 +95,74 @@ def routine(routine_id: int):
 def available():
     """Lista categorias, músculos, equipamentos e tipos disponíveis."""
     show(main.available())
-    
+
+@app.command("strength-workout")
+def strength_workout(
+    muscles: str,
+    n: int = typer.Argument(..., min=1),
+    bodyweight_lb: float = typer.Argument(..., min=1),
+    load_lb: float = typer.Argument(..., min=0),
+):
+    """Create a workout enriched with StrengthLevel data."""
+
+    workout = main.personal_workout(
+        muscles.split(","),
+        "any",
+        n
+    )
+
+    index = full_index(exercise_index())
+    cache = {}
+
+    total = 0
+    covered = 0
+
+    for group, exercises in workout.items():
+        print(f"\nGroup: {group}")
+
+        for exercise in exercises:
+            total += 1
+
+            result = enrich_exercise(
+                exercise,
+                index,
+                cache,
+                scrape_exercise
+            )
+
+            print(f"\nExercise: {result['name']}")
+            print(f"Coverage: {result['coverage']}")
+
+            if not result["coverage"]:
+                print("No data")
+                continue
+
+            covered += 1
+            rows = result["standards_male"]
+
+            if not rows:
+                print("No data")
+                continue
+
+            level = get_strength_level(
+                rows, bodyweight_lb, load_lb
+            )
+
+            target = get_target_load(
+                rows, bodyweight_lb, "Advanced"
+            )
+
+            print(f"StrengthLevel slug: {result['strengthlevel_slug']}")
+            print(f"Strength level: {level}")
+
+            if target is not None:
+                print(f"Advanced reference load: {target} lb")
+
+    print(f"\nExercises tested: {total}")
+    print(f"Exercises covered: {covered}")
+
+    if total:
+        print(f"Coverage rate: {covered / total:.1%}")
+
 if __name__ == "__main__":
     app()
