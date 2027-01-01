@@ -1,6 +1,7 @@
 import typer
 import json
 import main
+import tp2
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -39,7 +40,7 @@ def info(exercise_id: int):
 def equipment(category: str):
     """Conta menções a equipamento nas descrições de uma categoria."""
     show(main.count_equipment(category))
-    
+
 @app.command()
 def workout(
     muscles: str,
@@ -70,7 +71,7 @@ def workout(
         raise typer.Exit(1)
 
     print(f"File exported: {csv} ({count} records)")
-        
+
 @app.command()
 def routines(exercise_id: int):
     """Lista rotinas públicas modelo que incluem o exercício indicado."""
@@ -88,11 +89,26 @@ def routine(routine_id: int):
         typer.echo(f"Routine {routine_id} not found", err=True)
         raise typer.Exit(1)
     show(result)
-    
+
 @app.command()
 def available():
     """Lista categorias, músculos, equipamentos e tipos disponíveis."""
     show(main.available())
-    
+
+@app.command()
+def index():
+    """TP2 a): lista os exercícios do índice do strengthlevel."""
+    show(tp2.exercise_index())
+
+@app.command()
+def scrape(slug: str):
+    """TP2 b): standards de um exercício, ex.: scrape bench-press."""
+    try:
+        show(tp2.scrape_exercise(slug))
+    except tp2.requests.RequestException as error:
+        typer.echo(f"Could not scrape {slug}: {error}", err=True)
+        raise typer.Exit(1)
+
+
 if __name__ == "__main__":
     app()
