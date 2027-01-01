@@ -407,3 +407,39 @@ def test_global_matching_safety():
 
 
 test_global_matching_safety()
+
+
+from integration import find_exercise
+
+exercise = {
+    "name": "Bench Press",
+    "equipment": ["Barbell"]
+}
+
+index = [
+    {
+        "name": "Bench Press",
+        "slug": "bench-press",
+        "equipment": "Barbell"
+    },
+    {
+        "name": "Bench Press",
+        "slug": "another-bench-press",
+        "equipment": "Barbell"
+    }
+]
+
+assert find_exercise(exercise, index) is None
+
+print("Ambiguous matching test passed")
+
+
+from integration import name_signature
+
+assert name_signature("Barbell Hack Squats") == name_signature("Barbell Hack Squat")
+
+assert name_signature("Barbell Squat") != name_signature("Dumbbell Squat")
+
+assert name_signature("Incline Bench Press") != name_signature("Decline Bench Press")
+
+print("Plural normalization tests passed")

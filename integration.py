@@ -29,6 +29,8 @@ def name_signature(name):
         "dumbbells": "dumbbell",
         "barbells": "barbell",
         "pullovers": "pullover",
+        "squats": "squat",
+        "lunges": "lunge",
     }
 
     tokens = []
@@ -51,7 +53,7 @@ def find_exercise(exercise, index):
         for item in equipment
     }
 
-    # Verificação especial para o exercício "butterfly" com ID 135 e sem equipamento na WGER
+    # Exercício previamente verificado (WGER)
     if (
         exercise.get("id") == 135
         and name == "butterfly"
@@ -60,7 +62,6 @@ def find_exercise(exercise, index):
         name = "machine chest fly"
         equipment = {"machine"}
 
-    # Corrigir nomes de exercícios específicos para correspondência
     if name in EXERCISE_ALIASES:
         canonical_name, required_equipment = EXERCISE_ALIASES[name]
 
@@ -89,8 +90,8 @@ def find_exercise(exercise, index):
 
         matches.append(item)
 
-        if len(matches) == 1:
-            return matches[0]
+    if len(matches) == 1:
+        return matches[0]
 
     if len(matches) > 1:
         return None
@@ -107,9 +108,9 @@ def find_exercise(exercise, index):
         if item_equipment:
             required = {normalize_name(item_equipment)}
         else:
-            required = set(
-                signature
-            ) & {"dumbbell", "barbell", "cable", "machine"}
+            required = set(signature) & {
+                "dumbbell", "barbell", "cable", "machine"
+            }
 
         if not required or not equipment:
             continue
