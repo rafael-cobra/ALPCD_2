@@ -3,7 +3,6 @@ from measurement_tables import measurement_level
 from main_2 import exercise_index, full_index, scrape_exercise
 from integration import (
     enrich_exercise,
-    get_strength_level,
     get_target_load
 )
 
@@ -77,48 +76,14 @@ def main_demo():
                     continue
                 level = measurement_level(rows, bodyweight_lb, values[unit])
                 print(f"Measurement: {unit}; strength level: {level or 'Indeterminate'}")
+                if unit == "lb":
+                    target = get_target_load(result["standards_male"], bodyweight_lb, "Advanced")
+                    if target is not None:
+                        print("Advanced reference load:", target, "lb")
                 continue
 
             if result["coverage"]:
-
-                standards_male = result["standards_male"]
-
-                if not standards_male:
-                    print("No data")
-                    continue
-
-                # Selecionar a linha mais próxima com base no peso corporal
-                closest_row = min(
-                    standards_male,
-                    key=lambda row: abs(
-                        row["bodyweight_lb"] - bodyweight_lb
-                    )
-                )
-
-                print("Selected standards:", closest_row)
-
-                # Calcular o nível de força com base no peso corporal e na carga levantada
-                level = get_strength_level(
-                    standards_male,
-                    bodyweight_lb,
-                    load_lb
-                )
-
-                print(f"Strength level: {level}")
-
-                # Calcular a carga de referência para o nível "Advanced"
-                target_load = get_target_load(
-                    standards_male,
-                    bodyweight_lb,
-                    "Advanced"
-                )
-
-                if target_load is not None:
-                    print(
-                        "Advanced reference load:",
-                        target_load,
-                        "lb"
-                    )
+                print("No data")
 
     # Exibir estatísticas de cobertura de exercícios
     print(f"\nExercises tested: {total}")

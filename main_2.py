@@ -47,31 +47,11 @@ def full_index(index, path="standards.html"):
     return list(known.values())
 
 
-def parse_value(text):
-    """'1,234' -> 1234.0, '7 s' -> 7.0, '1 min 30 s' -> 90.0, '< 1' -> 0.0."""
-    if "<" in text:
-        return 0.0
-    parts = re.findall(r"(\d+(?:\.\d+)?)\s*(min|m|s)?", text.replace(",", ""))
-    if not parts:
-        raise ValueError(f"valor inesperado: {text!r}")
-    return sum(float(n) * (60 if unit in ("min", "m") else 1) for n, unit in parts)
-
-
-def read_table(table):
-    """Converte as linhas de uma tabela em dicionários."""
-    keys = ["bodyweight_lb"] + LEVELS
-    rows = []
-    for tr in table.find_all("tr"):
-        cells = tr.find_all("td")
-        if cells:
-            rows.append({key: parse_value(cell.text.strip())
-                         for key, cell in zip(keys, cells)})
-    return rows
-
 # Lista manual: exercícios do mesmo grupo (músculo/movimento) são relacionados
 RELATED_GROUPS = {
     "chest_press": "bench-press incline-bench-press decline-bench-press smith-machine-bench-press chest-press dumbbell-bench-press incline-dumbbell-bench-press decline-dumbbell-bench-press paused-bench-press spoto-press bench-pin-press floor-press dumbbell-floor-press wide-grip-bench-press reverse-grip-bench-press",
-    "chest_fly": "dumbbell-fly incline-dumbbell-fly decline-dumbbell-fly machine-chest-fly cable-fly dumbbell-pullover barbell-pullover bent-arm-barbell-pullover",
+    "chest_fly": "dumbbell-fly incline-dumbbell-fly decline-dumbbell-fly machine-chest-fly cable-fly",
+    "pullover": "dumbbell-pullover barbell-pullover bent-arm-barbell-pullover",
     "push_up_dip": "push-ups one-arm-push-ups diamond-push-ups archer-push-ups close-grip-push-up decline-push-up incline-push-up pike-push-up handstand-push-ups dips ring-dips bench-dips seated-dip-machine",
     "shoulder_press": "shoulder-press military-press seated-shoulder-press dumbbell-shoulder-press seated-dumbbell-shoulder-press machine-shoulder-press arnold-press behind-the-neck-press push-press dumbbell-push-press push-jerk split-jerk log-press viking-press landmine-press one-arm-landmine-press z-press dumbbell-z-press shoulder-pin-press",
     "shoulder_raise": "dumbbell-lateral-raise cable-lateral-raise machine-lateral-raise dumbbell-front-raise barbell-front-raise dumbbell-incline-y-raise upright-row dumbbell-upright-row cable-upright-row",
@@ -81,7 +61,9 @@ RELATED_GROUPS = {
     "shrug": "barbell-shrug dumbbell-shrug cable-shrug machine-shrug smith-machine-shrug hex-bar-shrug behind-the-back-barbell-shrug barbell-power-shrug",
     "biceps": "barbell-curl ez-bar-curl preacher-curl dumbbell-curl seated-dumbbell-curl hammer-curl incline-dumbbell-curl incline-hammer-curl dumbbell-concentration-curl one-arm-dumbbell-preacher-curl spider-curl strict-curl cheat-curl zottman-curl cable-bicep-curl one-arm-cable-bicep-curl cable-hammer-curl overhead-cable-curl incline-cable-curl lying-cable-curl machine-bicep-curl",
     "triceps": "lying-tricep-extension lying-dumbbell-tricep-extension tricep-extension dumbbell-tricep-extension seated-dumbbell-tricep-extension cable-overhead-tricep-extension machine-tricep-extension tricep-pushdown tricep-rope-pushdown reverse-grip-tricep-pushdown dumbbell-tricep-kickback jm-press tate-press close-grip-bench-press close-grip-incline-bench-press close-grip-dumbbell-bench-press",
-    "forearm_neck": "wrist-curl dumbbell-wrist-curl reverse-wrist-curl dumbbell-reverse-wrist-curl reverse-barbell-curl dumbbell-reverse-curl neck-curl neck-extension farmers-walk",
+    "wrist": "wrist-curl dumbbell-wrist-curl reverse-wrist-curl dumbbell-reverse-wrist-curl",
+    "reverse_curl": "reverse-barbell-curl dumbbell-reverse-curl",
+    "neck": "neck-curl neck-extension",
     "squat": "squat front-squat box-squat pause-squat pin-squat half-squat safety-bar-squat smith-machine-squat belt-squat hack-squat barbell-hack-squat goblet-squat dumbbell-squat dumbbell-front-squat bodyweight-squat sumo-squat jefferson-squat zercher-squat overhead-squat landmine-squat sissy-squat",
     "single_leg": "lunge barbell-lunge dumbbell-lunge walking-lunge reverse-lunge barbell-reverse-lunge side-lunge split-squat dumbbell-split-squat bulgarian-split-squat dumbbell-bulgarian-split-squat single-leg-squat pistol-squat",
     "leg_machines": "sled-leg-press horizontal-leg-press vertical-leg-press single-leg-press leg-extension cable-leg-extension",
@@ -102,26 +84,6 @@ def related_exercises(slug):
             return [s for s in slugs if s != slug]
     return []
 
-# Identificar a medida na página do exercício
-def detect_measurement(soup):
-    text = soup.get_text(" ", strip=True).lower()
-
-    if "compare your rep count by bodyweight" in text:
-        return "repetitions"
-
-    if "compare your one-rep max lift by bodyweight" in text:
-        heading = soup.find("h1")
-
-        if heading:
-            title = heading.get_text(" ", strip=True).lower()
-
-            if "(lb)" in title:
-                return "lb"
-
-            if "(kg)" in title:
-                return "kg"
-
-    return None
 
 def scrape_exercise(slug):
     """Extract each available measure and population from the exercise page."""
@@ -138,7 +100,7 @@ def scrape_exercise(slug):
         measurements = {}
         error = str(exc)
     single_unit = next(iter(measurements)) if len(measurements) == 1 else None
-    single = measurements.get(single_unit, {})
+    weight_tables = measurements.get("lb", {})
     text = soup.get_text(" ", strip=True).lower()
     return {
         "slug": slug,
@@ -147,17 +109,8 @@ def scrape_exercise(slug):
         "measurement_error": error,
         "measurement_unit": single_unit,
         "allows_assistance": "if the standard is negative, you have assistance weight" in text,
-        "standards_male": legacy_rows(single.get("male", [])),
-        "standards_female": legacy_rows(single.get("female", [])),
-        "records": {},  # Record extraction remains to be clarified.
+        "standards_male": legacy_rows(weight_tables.get("male", [])),
+        "standards_female": legacy_rows(weight_tables.get("female", [])),
+        "records": {},  # It was not possible to confirm world records on the pages consulted.
         "related": related_exercises(slug),
     }
-
-
-def level(table, bodyweight, lift):
-    """Nível atingido, na linha de peso corporal mais próxima."""
-    if not table:
-        return "sem dados"
-    row = min(table, key=lambda r: abs(r["bodyweight_lb"] - bodyweight))
-    reached = [n for n in LEVELS if lift >= row[n]]
-    return reached[-1] if reached else "Abaixo de Beginner"

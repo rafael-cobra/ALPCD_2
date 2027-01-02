@@ -69,22 +69,32 @@ result = enrich_exercise(
 print(result)
 
 
-from integration import get_strength_level
+from measurement_tables import measurement_level
 
-level = get_strength_level(
-    result["standards_male"],
+
+def structured_rows(rows):
+    return [
+        {"bodyweight_lb": row["bodyweight_lb"], **{
+            name: {"value": row[name], "operator": "=", "raw": str(row[name])}
+            for name in ("Beginner", "Novice", "Intermediate", "Advanced", "Elite")
+        }} for row in rows
+    ]
+
+
+level = measurement_level(
+    structured_rows(result["standards_male"]),
     bodyweight_lb=180,
-    load_lb=150
+    performance=150
 )
 
 print("Strength level:", level)
 
 assert level == "Novice"
 
-level = get_strength_level(
-    result["standards_female"],
+level = measurement_level(
+    structured_rows(result["standards_female"]),
     bodyweight_lb=180,
-    load_lb=150
+    performance=150
 )
 
 assert level is None
@@ -113,18 +123,15 @@ assert first_result == second_result
 
 print("Cache test passed")
 
-from integration import get_strength_level
+standards = structured_rows(result["standards_male"])
 
+assert measurement_level(standards, 180, 90) == "Beginner"
+assert measurement_level(standards, 180, 135) == "Novice"
+assert measurement_level(standards, 180, 180) == "Intermediate"
+assert measurement_level(standards, 180, 225) == "Advanced"
+assert measurement_level(standards, 180, 275) == "Elite"
 
-standards = result["standards_male"]
-
-assert get_strength_level(standards, 180, 90) == "Beginner"
-assert get_strength_level(standards, 180, 135) == "Novice"
-assert get_strength_level(standards, 180, 180) == "Intermediate"
-assert get_strength_level(standards, 180, 225) == "Advanced"
-assert get_strength_level(standards, 180, 275) == "Elite"
-
-assert get_strength_level(standards, 180, 50) == "Below Beginner"
+assert measurement_level(standards, 180, 50) == "Below Beginner"
 
 print("Strength level tests passed")
 
@@ -443,3 +450,87 @@ assert name_signature("Barbell Squat") != name_signature("Dumbbell Squat")
 assert name_signature("Incline Bench Press") != name_signature("Decline Bench Press")
 
 print("Plural normalization tests passed")
+
+
+from integration import enrich_exercise
+
+example = {
+    "name": "Barbell Biceps Curl",
+    "category": "Arms",
+    "muscles": ["Biceps brachii"],
+    "equipment": ["Barbell"],
+}
+
+example_index = [{
+    "name": "Barbell Curl",
+    "slug": "barbell-curl",
+    "equipment": "Barbell",
+}]
+
+example_cache = {
+    "barbell-curl": {
+        "standards_male": [],
+        "standards_female": [],
+    }
+}
+
+result = enrich_exercise(example, example_index, example_cache)
+
+assert result["coverage"] is True
+assert result["strengthlevel_slug"] == "barbell-curl"
+assert result["muscles"] == example["muscles"]
+print("Given example passed")
+
+
+from main_2 import related_exercises
+
+assert "neck-curl" not in related_exercises("wrist-curl")
+assert "neck-extension" in related_exercises("neck-curl")
+assert "dumbbell-wrist-curl" in related_exercises("wrist-curl")
+
+assert "dumbbell-pullover" not in related_exercises("dumbbell-fly")
+assert "barbell-pullover" in related_exercises("dumbbell-pullover")
+
+print("Related group separation tests passed")
+
+
+from main_2 import related_exercises
+
+assert related_exercises("farmers-walk") == []
+assert "farmers-walk" not in related_exercises("neck-curl")
+assert "farmers-walk" not in related_exercises("wrist-curl")
+
+print("Farmers Walk related test passed")
+
+def test_equipment_phrase_matching():
+    from integration import find_exercise, name_signature
+
+    cases = [
+        ("Biceps Curls With Barbell", "Barbell", "Barbell Curl", "Barbell"),
+        ("Biceps Curls With Dumbbell", "Dumbbell", "Dumbbell Curl", "Dumbbell"),
+        ("Fly With Dumbbells", "Dumbbell", "Dumbbell Fly", "Dumbbell"),
+        ("Fly With Cable", "Cable machine", "Cable Fly", None),
+    ]
+    for name, equipment, target, target_equipment in cases:
+        index = [{"name": target, "slug": target.lower().replace(" ", "-"),
+                  "equipment": target_equipment}]
+        assert find_exercise({"name": name, "equipment": [equipment]}, index) == index[0]
+        assert find_exercise({"name": name, "equipment": ["Machine"]}, index) is None
+        assert find_exercise({"name": name, "equipment": []}, index) is None
+
+    assert name_signature("Leg Curls (laying)") == name_signature("Lying Leg Curl")
+    assert name_signature("Seated Leg Curl") != name_signature("Lying Leg Curl")
+    assert name_signature("Incline Dumbbell Fly") != name_signature("Dumbbell Fly")
+    assert name_signature("Reverse Fly With Dumbbells") != name_signature("Dumbbell Fly")
+    print("Equipment phrase matching tests passed")
+
+
+test_equipment_phrase_matching()
+
+
+assert find_exercise(
+    {"name": "Cable External Rotation", "equipment": ["Cable machine"],
+     "description": "Use an extension band around a post."},
+    [{"name": "Cable External Rotation", "slug": "cable-external-rotation", "equipment": None}]
+) is None
+print("Conflicting equipment test passed")

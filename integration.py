@@ -1,6 +1,5 @@
 import re
 import unicodedata
-from unittest import result
 
 EXERCISE_ALIASES = {
     "bench press narrow grip": (
@@ -23,6 +22,11 @@ def normalize_name(name):
 ### Normalizar diferenças comuns de ortografia e ordem das palavras
 def name_signature(name):
     name = normalize_name(name)
+    # Normalize only known spelling and naming differences.
+    name = re.sub(r"\bwith (barbell|dumbbells?|cable)\b", r"\1", name)
+    name = re.sub(r"\bcurls\b", "curl", name)
+    name = re.sub(r"\bbiceps curl\b", "curl", name)
+    name = re.sub(r"\bleg curl laying\b", "leg curl lying", name)
 
     replacements = {
         "benchpress": "bench press",
@@ -32,24 +36,32 @@ def name_signature(name):
         "squats": "squat",
         "lunges": "lunge",
     }
-
     tokens = []
-
     for word in name.split():
         tokens.extend(replacements.get(word, word).split())
-
     return tuple(sorted(tokens))
 
-### Procurar uma correspondência única pelo nome e equipamento
+
+def equipment_name(name):
+    name = normalize_name(name)
+    return "cable" if name == "cable machine" else name
+
+
 def find_exercise(exercise, index):
     name = normalize_name(exercise["name"])
+    description = normalize_name(exercise.get("description") or "")
+    # Conflicting resistance equipment needs review before matching.
+    if ("cable" in name.split()
+            and re.search(r"\b(resistance|extension|elastic|exercise) band\b", description)
+            and not re.search(r"\b(cable|pulley)\b", description)):
+        return None
     equipment = exercise.get("equipment") or []
 
     if isinstance(equipment, str):
         equipment = [equipment]
 
     equipment = {
-        normalize_name(item)
+        equipment_name(item)
         for item in equipment
     }
 
@@ -79,7 +91,7 @@ def find_exercise(exercise, index):
         item_equipment = item.get("equipment")
 
         if item_equipment:
-            if equipment and normalize_name(item_equipment) not in equipment:
+            if equipment and equipment_name(item_equipment) not in equipment:
                 continue
 
         elif (
@@ -106,7 +118,7 @@ def find_exercise(exercise, index):
         item_equipment = item.get("equipment")
 
         if item_equipment:
-            required = {normalize_name(item_equipment)}
+            required = {equipment_name(item_equipment)}
         else:
             required = set(signature) & {
                 "dumbbell", "barbell", "cable", "machine"
@@ -141,7 +153,7 @@ def check_coverage(exercise, index):
     return result
 
 ### Adicionar padrões de nível de força a um exercício
-def enrich_exercise(exercise, index, standards_cache, standards_func):
+def enrich_exercise(exercise, index, standards_cache, standards_func=None):
     
     result = check_coverage(exercise, index)
 
@@ -160,6 +172,10 @@ def enrich_exercise(exercise, index, standards_cache, standards_func):
     slug = result["strengthlevel_slug"]
 
     if slug not in standards_cache:
+        if standards_func is None:
+            from main_2 import scrape_exercise
+            standards_func = scrape_exercise
+
         standards_cache[slug] = standards_func(slug)
 
     data = standards_cache[slug]
@@ -177,27 +193,6 @@ def enrich_exercise(exercise, index, standards_cache, standards_func):
         result["related_source"] = "manual_group"
 
     return result
-
-### Determinar o nível do atleta com base no peso corporal e na carga levantada   
-def get_strength_level(standards, bodyweight_lb, load_lb):
-    
-    if not standards:
-        print("No data")
-        return None
-
-    closest_row = min(
-        standards,
-        key=lambda row: abs(row["bodyweight_lb"] - bodyweight_lb)
-    )
-
-    levels = ["Elite", "Advanced", "Intermediate", "Novice", "Beginner"]
-
-    for level in levels:
-        if load_lb >= closest_row[level]:
-            return level
-
-    return "Below Beginner"
-
 
 ### Plus - Função para obter a carga de referência para um nível de força selecionado
 def get_target_load(standards, bodyweight_lb, target_level):

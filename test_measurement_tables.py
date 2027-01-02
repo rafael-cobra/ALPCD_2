@@ -4,6 +4,8 @@ from bs4 import BeautifulSoup
 
 from measurement_tables import extract_measurements, parse_threshold
 
+from unittest.mock import patch
+import main_2
 
 def table(panel, cells):
     return (
@@ -34,8 +36,42 @@ class MeasurementTests(unittest.TestCase):
 
     def test_unknown_value_rejected(self):
         with self.assertRaises(ValueError):
-            parse_threshold('1 min 30 s', 's')
+            parse_threshold("1 min 30 s", "s")
 
+    def test_strength_standards_use_pounds(self):
+        row = {
+            "bodyweight_lb": 180,
+            **{
+                level: parse_threshold(str(value))
+                for level, value in zip(
+                    main_2.LEVELS, [90, 135, 180, 225, 275]
+                )
+            }
+        }
+
+        html = BeautifulSoup(
+            "<h1>Pull Ups Strength Standards (lb)</h1>",
+            "html.parser"
+        )
+
+        cases = [
+            ({"lb": {"male": [row]}, "repetitions": {"male": [row]}}, True),
+            ({"repetitions": {"male": [row]}}, False),
+        ]
+
+        for measurements, has_pounds in cases:
+            with self.subTest(measurements=list(measurements)):
+                with patch.object(main_2, "consume", return_value=html), \
+                     patch(
+                         "measurement_tables.extract_measurements",
+                         return_value=measurements
+                     ):
+                    result = main_2.scrape_exercise("pull-ups")
+
+                self.assertEqual(
+                    bool(result["standards_male"]), has_pounds
+                )
+                self.assertEqual(result["measurements"], measurements)
 
 if __name__ == '__main__':
     unittest.main()

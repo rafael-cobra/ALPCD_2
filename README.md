@@ -184,6 +184,66 @@ Esta função conta menções nas descrições; não conta necessariamente o equ
 
 O comando `workout` pesquisa exercícios para cada músculo indicado, filtra-os pelo tipo de esforço e, opcionalmente, pelo equipamento, e escolhe até N resultados por músculo. Pode mostrar o plano em JSON ou exportá-lo para CSV.
 
+
+
+## Trabalho Prático 2
+
+O TP2 estende a aplicação do TP1 através da integração dos exercícios da API wger com os padrões de força do StrengthLevel.
+
+### Estrutura
+
+- `main_2.py` — extrai o índice de exercícios e os padrões de força do StrengthLevel.
+- `integration.py` — associa os exercícios da wger aos do StrengthLevel e determina a cobertura.
+- `measurement_tables.py` — interpreta as unidades e os valores das tabelas.
+- `fitcli.py` — disponibiliza os comandos da aplicação.
+
+### Comandos
+
+```bash
+# Consultar o índice de exercícios
+python fitcli.py index
+
+# Consultar os padrões de um exercício
+python fitcli.py scrape bench-press
+
+# Avaliar um treino com uma carga de referência comum
+python fitcli.py strength-workout Chest 10 180 100 --reps 12
+
+# Avaliar um treino com cargas individuais
+python fitcli.py strength-workout Chest 10 180 --lifts "bench-press=185,dumbbell-bench-press=60" --reps 12
+
+# Consultar a carga de referência para um nível
+python fitcli.py target-load bench-press 180 Advanced
+```
+
+A opção `--population male` ou `--population female` permite selecionar a tabela de referência.
+
+### Correspondência e cobertura
+
+A integração preserva os dados originais do exercício da wger e acrescenta os dados do StrengthLevel.
+
+O campo `coverage` indica se foi encontrada uma correspondência. Quando não existe uma correspondência aceite, o campo recebe `False`.
+
+O cálculo do nível depende da disponibilidade de dados compatíveis. As tabelas podem utilizar libras, repetições ou segundos.
+
+### Exercícios relacionados e recordes
+
+Os exercícios relacionados são organizados manualmente segundo a semelhança do grupo muscular principal ou do padrão de movimento.
+
+Atualmente, o campo `records` devolve um dicionário vazio, pois a extração de recordes mundiais não está implementada por não ter sido possível confirmar recordes mundiais nas páginas consultadas.
+
+### Índice alargado
+
+O índice alargado utiliza o ficheiro `standards.html` guardado no projeto. A sua cobertura depende dos exercícios presentes nessa cópia.
+
+### Testes
+
+```bash
+python teste_integration.py
+python -m unittest test_measurement_tables test_measurement_evaluation test_measurement_cli
+```
+
+
 ## Elementos do Grupo
 |Nome|Número|
 |---|---|
